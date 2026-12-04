@@ -41,6 +41,9 @@ using Microsoft::WRL::ComPtr;
 
 namespace {
 
+CompositionConstants g_lastCompositionConstants{};
+bool g_hasLastCompositionConstants{};
+
 bool PipboyObservationAvailable(const DrawObservation* active) noexcept
 {
     return active && active->immediate && g_referenceHealthy &&
@@ -237,6 +240,8 @@ PresentationResult PresentationMapFailure(HRESULT status) noexcept
     context->OMSetDepthStencilState(g_presentation.presentDepth.Get(), 0);
     context->OMSetBlendState(g_presentation.presentBlend.Get(), nullptr, UINT(-1));
     context->Draw(3, 0);
+    g_lastCompositionConstants = compositionConstants;
+    g_hasLastCompositionConstants = true;
     return PresentationResult::rendered;
 }
 
@@ -472,3 +477,19 @@ bool PresentationContextAvailable(IDXGISwapChain* swapChain, ID3D11Device* devic
 
 
 } // namespace fo4hdr
+
+extern "C" __declspec(dllexport) bool FO4Isotope_GetLastPresentationMapping(
+    void* outConstants, std::uint32_t byteSize) noexcept
+{
+    if (!fo4hdr::g_hasLastCompositionConstants || outConstants == nullptr ||
+        byteSize < sizeof(fo4hdr::CompositionConstants))
+        return false;
+    std::memcpy(outConstants, &fo4hdr::g_lastCompositionConstants,
+        sizeof(fo4hdr::CompositionConstants));
+    return true;
+}
+
+extern "C" __declspec(dllexport) std::uint32_t FO4Isotope_GetProxyColorDomain() noexcept
+{
+    return static_cast<std::uint32_t>(fo4hdr::g_presentation.presentationProxyDomain);
+}
