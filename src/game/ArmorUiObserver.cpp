@@ -11,6 +11,7 @@
 #include <atomic>
 #include <cstring>
 #include <span>
+#include <string_view>
 #include "../../runtime/1.10.163/RuntimeIdentity.generated.hpp"
 #include "../../runtime/1.10.984/RuntimeIdentity.generated.hpp"
 #include "../../runtime/1.11.240/RuntimeIdentity.generated.hpp"
@@ -146,10 +147,28 @@ bool IsRendererName(const RE::BSFixedString& name, std::uintptr_t keyRva, bool r
     return fo4hdr::game::detail::SameNativeRendererKey(name, key);
 }
 
+bool EqualsIgnoreCase(const char* text, std::string_view expected) noexcept
+{
+    if (!text) return false;
+    for (const char ch : expected) {
+        const auto left = static_cast<unsigned char>(*text++);
+        const auto right = static_cast<unsigned char>(ch);
+        const auto lowerLeft = left >= 'A' && left <= 'Z' ? left + ('a' - 'A') : left;
+        const auto lowerRight = right >= 'A' && right <= 'Z' ? right + ('a' - 'A') : right;
+        if (lowerLeft != lowerRight) return false;
+    }
+    return *text == '\0';
+}
+
 fo4hdr::ArmorUiOwner RendererOwner(const RE::BSFixedString& name) noexcept
 {
     for (std::size_t i = 0; i < kKeyOwners.size(); ++i)
         if (IsRendererName(name, g_keyRvas[i], g_keyReady[i])) return kKeyOwners[i];
+    // Baka Fullscreen Pip-Boy clones vanilla FlatScreenModel under custom renderer names.
+    const auto* text = name.c_str();
+    if (EqualsIgnoreCase(text, "PipboyScreenModel") ||
+        EqualsIgnoreCase(text, "PipboyBackgroundScreenModel"))
+        return fo4hdr::ArmorUiOwner::flatMenu;
     return fo4hdr::ArmorUiOwner::other;
 }
 
