@@ -667,13 +667,13 @@ void STDMETHODCALLTYPE HookClearRenderTargetView(ID3D11DeviceContext* context,
 }
 
 void ObserveUnorderedAccessWrite(ID3D11DeviceContext* context,
-    ID3D11UnorderedAccessView* target) noexcept
+    ID3D11UnorderedAccessView* target, ID3D11Resource* source = nullptr) noexcept
 {
     if (!target) return;
     if (!ObserveGameContext(context) || !ApplicationPresentationFacadeActive()) return;
     ComPtr<ID3D11Resource> resource;
     target->GetResource(&resource);
-    ObserveCopyResources(context, resource.Get(), nullptr);
+    ObserveCopyResources(context, resource.Get(), source);
 }
 
 void ObserveComputeWrites(ID3D11DeviceContext* context) noexcept
@@ -683,11 +683,15 @@ void ObserveComputeWrites(ID3D11DeviceContext* context) noexcept
     context->GetDevice(&device);
     const UINT count = device->GetFeatureLevel() >= D3D_FEATURE_LEVEL_11_1 ?
         D3D11_1_UAV_SLOT_COUNT : D3D11_PS_CS_UAV_REGISTER_COUNT;
+    ComPtr<ID3D11ShaderResourceView> primaryInput;
+    context->CSGetShaderResources(0, 1, &primaryInput);
+    ComPtr<ID3D11Resource> source;
+    if (primaryInput) primaryInput->GetResource(&source);
     std::array<ID3D11UnorderedAccessView*, D3D11_1_UAV_SLOT_COUNT> targets{};
     context->CSGetUnorderedAccessViews(0, count, targets.data());
     for (auto* target : targets)
     {
-        ObserveUnorderedAccessWrite(context, target);
+        ObserveUnorderedAccessWrite(context, target, source.Get());
         if (target) target->Release();
     }
 }

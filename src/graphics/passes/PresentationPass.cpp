@@ -493,3 +493,8 @@ extern "C" __declspec(dllexport) std::uint32_t FO4Isotope_GetProxyColorDomain() 
 {
     return static_cast<std::uint32_t>(fo4hdr::g_presentation.presentationProxyDomain);
 }
+
+extern "C" __declspec(dllexport) bool FO4Isotope_SupportsDirectUavSceneWrite() noexcept
+{
+    return true;
+}
